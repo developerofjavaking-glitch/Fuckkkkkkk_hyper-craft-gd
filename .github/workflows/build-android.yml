@@ -23,6 +23,13 @@ jobs:
         with:
           lfs: true
 
+      - name: Enable ETC2/ASTC texture import for Android
+        run: |
+          if ! grep -q "textures/vram_compression/import_etc2_astc=true" project.godot; then
+            printf '\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
+          fi
+          rm -rf .godot
+
       - name: Setup Godot export templates & debug keystore
         run: |
           mkdir -p ~/.local/share/godot/export_templates
