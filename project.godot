@@ -1,0 +1,41 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Hyper Craft"
+config/description="Classic Minecraft-inspired infinite voxel sandbox for mobile with rivers, oceans, trees, and virtual joystick controls. No mobs."
+run/main_scene="res://scenes/lobby.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://assets/textures/icon.png"
+
+[autoload]
+
+GameState="*res://scripts/core/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=false
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/anisotropic_filtering_level=0
+environment/defaults/default_clear_color=Color(0.49, 0.72, 0.96, 1)
