@@ -1,8 +1,8 @@
 class_name VoxelChunk
 extends Node3D
 ## Represents a single 16x64x16 voxel chunk.
-## Generates hills, oceans, rivers, sandy beaches, stone layers, and trees
-## deterministically from world seed, then builds face-culled opaque & water meshes.
+## Generates hills, oceans, rivers, sandy beaches, stone layers, trees,
+## and a classic unbreakable bottom Bedrock layer deterministically from world seed.
 
 const SIZE := 16
 const HEIGHT := 64
@@ -91,16 +91,13 @@ static func sample_terrain_height(
 	detail_noise: FastNoiseLite,
 	river_noise: FastNoiseLite
 ) -> int:
-	# Continent + rolling hills
 	var cont: float = cont_noise.get_noise_2d(float(wx), float(wz))
 	var detail: float = detail_noise.get_noise_2d(float(wx), float(wz))
 	var base_h: float = 21.0 + cont * 16.0 + detail * 6.0
 
-	# Ocean basins where continent noise is strongly negative
 	if cont < -0.18:
 		base_h -= (-0.18 - cont) * 28.0
 
-	# Winding rivers: ridged carve wherever abs(river_noise) is near zero
 	var r: float = abs(river_noise.get_noise_2d(float(wx), float(wz)))
 	if r < 0.085:
 		var t: float = 1.0 - (r / 0.085)
@@ -124,7 +121,7 @@ func generate(
 	var origin_x := coord.x * SIZE
 	var origin_z := coord.y * SIZE
 
-	# 1. Base terrain, beaches, rivers, and oceans
+	# 1. Base terrain, beaches, rivers, oceans, and classic bottom Bedrock layers
 	var surface_heights := PackedInt32Array()
 	surface_heights.resize(SIZE * SIZE)
 	for lx in range(SIZE):
@@ -137,7 +134,14 @@ func generate(
 			var is_beach := h <= SEA_LEVEL + 2
 			for y in range(HEIGHT):
 				if y == 0:
+					# Solid unbreakable bottom layer
 					blocks[_idx(lx, y, lz)] = BlockRegistry.BEDROCK
+				elif y == 1:
+					var bh1 := _column_hash(wx + 17, wz + 31, world_seed) % 100
+					blocks[_idx(lx, y, lz)] = BlockRegistry.BEDROCK if bh1 < 65 else BlockRegistry.STONE
+				elif y == 2:
+					var bh2 := _column_hash(wx + 53, wz + 97, world_seed) % 100
+					blocks[_idx(lx, y, lz)] = BlockRegistry.BEDROCK if bh2 < 30 else BlockRegistry.STONE
 				elif y < h - 3:
 					blocks[_idx(lx, y, lz)] = BlockRegistry.STONE
 				elif y < h:
@@ -155,7 +159,7 @@ func generate(
 				elif y <= SEA_LEVEL:
 					blocks[_idx(lx, y, lz)] = BlockRegistry.WATER
 
-	# 2. Deterministic trees strictly on grass well inside chunk bounds (avoids cross-chunk clipping)
+	# 2. Deterministic trees strictly on grass well inside chunk bounds
 	for lx in range(2, SIZE - 2):
 		var wx := origin_x + lx
 		for lz in range(2, SIZE - 2):
@@ -166,12 +170,13 @@ func generate(
 				if (ch % 100) < 3:
 					_place_tree(lx, h + 1, lz, 4 + (ch % 2))
 
-	# 3. Apply player-saved block edits for this chunk
+	# 3. Apply player-saved block edits (never allow overwriting bottom bedrock)
 	if not modifications.is_empty():
 		for local_key in modifications.keys():
 			var lp: Vector3i = local_key
-			if lp.x >= 0 and lp.x < SIZE and lp.y >= 0 and lp.y < HEIGHT and lp.z >= 0 and lp.z < SIZE:
-				blocks[_idx(lp.x, lp.y, lp.z)] = int(modifications[local_key])
+			if lp.x >= 0 and lp.x < SIZE and lp.y > 0 and lp.y < HEIGHT and lp.z >= 0 and lp.z < SIZE:
+				if blocks[_idx(lp.x, lp.y, lp.z)] != BlockRegistry.BEDROCK:
+					blocks[_idx(lp.x, lp.y, lp.z)] = int(modifications[local_key])
 
 func _place_tree(lx: int, base_y: int, lz: int, trunk_h: int) -> void:
 	if base_y + trunk_h + 2 >= HEIGHT:
@@ -259,7 +264,6 @@ func _emit_face(st: SurfaceTool, pos: Vector3, face_idx: int, block_id: int, is_
 	var normal: Vector3 = FACE_NORMALS[face_idx]
 	var uvs: Array[Vector2] = BlockRegistry.get_tile_uvs(block_id, face_idx)
 
-	# Subtle directional shading baked into vertex colors (fast mobile fake-AO)
 	var shade := 1.0
 	match face_idx:
 		0: shade = 1.0
