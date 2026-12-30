@@ -37,16 +37,18 @@ func _input(event: InputEvent) -> void:
 		if sd.index == _touch_index:
 			_update_knob(sd.position - center)
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed and _touch_index == -1 and rect.has_point(mb.position):
-				_touch_index = 999
-				_update_knob(mb.position - center)
-			elif not mb.pressed and _touch_index == 999:
-				_reset()
-	elif event is InputEventMouseMotion and _touch_index == 999:
-		_update_knob(event.position - center)
+	elif not OS.has_feature("mobile"):
+		# Desktop testing fallback only (avoids conflict with emulated touch on Android)
+		if event is InputEventMouseButton:
+			var mb := event as InputEventMouseButton
+			if mb.button_index == MOUSE_BUTTON_LEFT:
+				if mb.pressed and _touch_index == -1 and rect.has_point(mb.position):
+					_touch_index = 999
+					_update_knob(mb.position - center)
+				elif not mb.pressed and _touch_index == 999:
+					_reset()
+		elif event is InputEventMouseMotion and _touch_index == 999:
+			_update_knob(event.position - center)
 
 func _update_knob(delta: Vector2) -> void:
 	var dist := delta.length()
@@ -70,17 +72,14 @@ func _reset() -> void:
 
 func _draw() -> void:
 	var c := size * 0.5
-	# Outer ring (Minecraft-inspired subtle square-rounded dark glass feel)
 	draw_circle(c, max_radius, Color(0.08, 0.08, 0.08, 0.42))
 	draw_arc(c, max_radius, 0.0, TAU, 40, Color(1.0, 1.0, 1.0, 0.55), 3.0)
-	# Inner directional ticks
 	var tick_col := Color(1.0, 1.0, 1.0, 0.35)
 	draw_line(c + Vector2(0, -max_radius + 10), c + Vector2(0, -max_radius + 20), tick_col, 3.0)
 	draw_line(c + Vector2(0, max_radius - 10), c + Vector2(0, max_radius - 20), tick_col, 3.0)
 	draw_line(c + Vector2(-max_radius + 10, 0), c + Vector2(-max_radius + 20, 0), tick_col, 3.0)
 	draw_line(c + Vector2(max_radius - 10, 0), c + Vector2(max_radius - 20, 0), tick_col, 3.0)
 
-	# Knob
 	var kp := c + _knob_offset
 	draw_circle(kp + Vector2(0, 3), knob_radius, Color(0.0, 0.0, 0.0, 0.35))
 	draw_circle(kp, knob_radius, Color(0.84, 0.84, 0.84, 0.86))
